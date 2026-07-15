@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>图片字幕生成器</title>
+  <style>
+    :root {
+      --primary: #007bff;
+      --primary-hover: #0056b3;
+      --success: #28a745;
+      --text: #333;
+      --muted: #666;
+      --border: #ddd;
+      --bg: #f5f6f8;
+      --card: #fff;
+      --radius: 8px;
+      --shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 26px;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 24px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .card h2 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+    .section { margin-bottom: 22px; }
+    .section:last-child { margin-bottom: 0; }
+    .file-name {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 8px;
+      min-height: 18px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: var(--radius);
+      padding: 10px 18px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      font-weight: 500;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: #e9ecef;
+      color: var(--text);
+      flex: 1;
+    }
+    .btn-secondary:hover { background: #dde1e5; }
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+      flex: 1;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s;
+    }
+    .btn-success.show { opacity: 1; }
+    .file-input { display: none; }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .field input[type="number"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      font-size: 14px;
+      outline: none;
+    }
+    .field input[type="number"]:focus,
+    .field select:focus,
+    .field textarea:focus { border-color: var(--primary); }
+    .field textarea {
+      min-height: 110px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .color-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px 8px;
+    }
+    .color-wrap input[type="color"] {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      padding: 0;
+    }
+    .color-wrap span {
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .preview-wrap {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 400px;
+      background: #f0f1f3;
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow: auto;
+    }
+    .preview-wrap img,
+    .preview-wrap canvas {
+      max-width: 100%;
+      height: auto;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      border-radius: 4px;
+    }
+    .empty {
+      color: #999;
+      font-size: 14px;
+      margin: auto;
+    }
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>图片字幕生成器</h1>
+  <div class="container">
+    <div class="card">
+      <div class="section">
+        <h2>上传图片</h2>
+        <input type="file" id="fileInput" class="file-input" accept="image/*">
+        <button class="btn btn-primary" id="chooseBtn">+ 选择图片</button>
+        <div class="file-name" id="fileName"></div>
+      </div>
+
+      <div class="section">
+        <h2>字幕设置</h2>
+        <div class="row">
+          <div class="field">
+            <label>字幕高度</label>
+            <input type="number" id="captionHeight" value="80" min="20" max="300">
+          </div>
+          <div class="field">
+            <label>字体大小</label>
+            <input type="number" id="fontSize" value="40" min="12" max="200">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>字体颜色</label>
+            <div class="color-wrap">
+              <input type="color" id="fontColor" value="#FFFFFF">
+              <span id="fontColorHex">#FFFFFF</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>轮廓颜色</label>
+            <div class="color-wrap">
+              <input type="color" id="strokeColor" value="#000000">
+              <span id="strokeColorHex">#000000</span>
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>字体样式</label>
+            <select id="fontFamily">
+              <option value="Microsoft YaHei">微软雅黑</option>
+              <option value="SimHei">黑体</option>
+              <option value="SimSun">宋体</option>
+              <option value="PingFang SC">苹方</option>
+              <option value="Arial">Arial</option>
+              <option value="sans-serif">sans-serif</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>字体粗细</label>
+            <select id="fontWeight">
+              <option value="normal">正常</option>
+              <option value="bold">粗体</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>字幕内容</h2>
+        <div class="field">
+          <textarea id="captionText" placeholder="请输入字幕内容，每行一句">这是Manus的相关照片
+也是一个历史性的时刻
+Manus不一定会笑到最后
+但世界已经因此开始发生一些变化</textarea>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="actions">
+          <button class="btn btn-secondary" id="generateBtn">生成字幕图片</button>
+          <button class="btn btn-success" id="successBtn">字幕图片生成成功！</button>
+        </div>
+        <div class="actions" style="margin-top:12px">
+          <button class="btn btn-secondary" id="saveBtn" style="width:100%">保存图片</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>预览</h2>
+      <div class="preview-wrap" id="previewWrap">
+        <div class="empty">请先上传图片并生成字幕</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const $ = id => document.getElementById(id);
+      const fileInput = $('fileInput');
+      const chooseBtn = $('chooseBtn');
+      const fileName = $('fileName');
+      const previewWrap = $('previewWrap');
+      const successBtn = $('successBtn');
+
+      const captionHeightInput = $('captionHeight');
+      const fontSizeInput = $('fontSize');
+      const fontColorInput = $('fontColor');
+      const strokeColorInput = $('strokeColor');
+      const fontFamilyInput = $('fontFamily');
+      const fontWeightInput = $('fontWeight');
+      const captionTextInput = $('captionText');
+
+      const fontColorHex = $('fontColorHex');
+      const strokeColorHex = $('strokeColorHex');
+
+      let currentImage = null;
+      let currentResultUrl = null;
+
+      chooseBtn.addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        fileName.textContent = file.name;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            currentImage = img;
+            render();
+          };
+          img.onerror = () => alert('图片加载失败，请重新选择');
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      function updateHex() {
+        fontColorHex.textContent = fontColorInput.value.toUpperCase();
+        strokeColorHex.textContent = strokeColorInput.value.toUpperCase();
+      }
+
+      [fontColorInput, strokeColorInput].forEach(el => el.addEventListener('input', updateHex));
+
+      function getLines() {
+        return captionTextInput.value.split('\n').map(s => s.trim()).filter(Boolean);
+      }
+
+      function getConfig() {
+        return {
+          captionHeight: Math.max(20, parseInt(captionHeightInput.value, 10) || 80),
+          fontSize: Math.max(12, parseInt(fontSizeInput.value, 10) || 40),
+          fontColor: fontColorInput.value,
+          strokeColor: strokeColorInput.value,
+          fontFamily: fontFamilyInput.value,
+          fontWeight: fontWeightInput.value,
+          lineGap: 1,
+          strokeWidth: Math.max(2, Math.floor((parseInt(fontSizeInput.value, 10) || 40) / 18))
+        };
+      }
+
+      function render() {
+        if (!currentImage) return;
+        const lines = getLines();
+        const cfg = getConfig();
+        const gap = cfg.lineGap;
+        const h = cfg.captionHeight;
+
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        const sliceHeight = Math.min(h, currentImage.naturalHeight);
+        const outW = currentImage.naturalWidth;
+        const outH = currentImage.naturalHeight + Math.max(0, lines.length - 1) * (h + gap);
+        canvas.width = outW;
+        canvas.height = outH;
+
+        // 绘制原图
+        ctx.drawImage(currentImage, 0, 0);
+
+        if (lines.length === 0) {
+          showResult(canvas);
+          return;
+        }
+
+        // 提取底部切片
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = outW;
+        sliceCanvas.height = sliceHeight;
+        const sctx = sliceCanvas.getContext('2d');
+        sctx.drawImage(
+          currentImage,
+          0, currentImage.naturalHeight - sliceHeight,
+          outW, sliceHeight,
+          0, 0,
+          outW, sliceHeight
+        );
+
+        // 第一行在原图底部内部
+        const firstY = currentImage.naturalHeight - h;
+        drawCaptionRow(ctx, lines[0], 0, firstY, outW, h, cfg);
+
+        // 后续行在原图下方追加
+        for (let i = 1; i < lines.length; i++) {
+          const y = currentImage.naturalHeight + (i - 1) * (h + gap);
+          ctx.drawImage(sliceCanvas, 0, y, outW, h);
+          if (gap > 0) {
+            ctx.fillStyle = cfg.strokeColor;
+            ctx.fillRect(0, y + h, outW, gap);
+          }
+          drawCaptionRow(ctx, lines[i], 0, y, outW, h, cfg);
+        }
+
+        showResult(canvas);
+      }
+
+      function drawCaptionRow(ctx, text, x, y, w, h, cfg) {
+        ctx.save();
+        ctx.font = `${cfg.fontWeight} ${cfg.fontSize}px ${cfg.fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = cfg.fontColor;
+        ctx.strokeStyle = cfg.strokeColor;
+        ctx.lineWidth = cfg.strokeWidth;
+        ctx.lineJoin = 'round';
+        ctx.miterLimit = 2;
+
+        const centerX = x + w / 2;
+        const centerY = y + h / 2;
+
+        ctx.strokeText(text, centerX, centerY);
+        ctx.fillText(text, centerX, centerY);
+        ctx.restore();
+      }
+
+      function showResult(canvas) {
+        if (currentResultUrl) URL.revokeObjectURL(currentResultUrl);
+        currentResultUrl = canvas.toDataURL('image/png');
+        previewWrap.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = currentResultUrl;
+        img.alt = '字幕预览';
+        previewWrap.appendChild(img);
+      }
+
+      function showSuccess() {
+        successBtn.classList.add('show');
+        setTimeout(() => successBtn.classList.remove('show'), 2200);
+      }
+
+      $('generateBtn').addEventListener('click', () => {
+        if (!currentImage) {
+          alert('请先选择图片');
+          return;
+        }
+        render();
+        showSuccess();
+      });
+
+      $('saveBtn').addEventListener('click', () => {
+        if (!currentResultUrl) {
+          alert('请先生成字幕图片');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = currentResultUrl;
+        a.download = 'caption-image.png';
+        a.click();
+      });
+
+      let debounceTimer = null;
+      function debounceRender() {
+        if (!currentImage) return;
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(render, 250);
+      }
+
+      [captionHeightInput, fontSizeInput, fontColorInput, strokeColorInput,
+       fontFamilyInput, fontWeightInput, captionTextInput].forEach(el => {
+        el.addEventListener('input', debounceRender);
+      });
+
+      updateHex();
+    })();
+  </script>
+</body>
+</html>
